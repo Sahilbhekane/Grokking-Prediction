@@ -7,6 +7,7 @@ from config import (
     EMBED_DIM,
     NUM_HEADS,
     MLP_DIM,
+    NUM_BLOCKS,
     MAX_SEQUENCE_LENGTH
 )
 
@@ -75,7 +76,11 @@ class GrokkingTransformer(nn.Module):
             EMBED_DIM
         )
 
-        self.block = TransformerBlock()
+        # Create the requested number of Transformer blocks
+        self.blocks = nn.ModuleList([
+            TransformerBlock()
+            for _ in range(NUM_BLOCKS)
+        ])
 
         self.final_norm = nn.LayerNorm(EMBED_DIM)
 
@@ -98,7 +103,9 @@ class GrokkingTransformer(nn.Module):
             + self.position_embedding(positions)
         )
 
-        x = self.block(x)
+        # Pass input through all Transformer blocks
+        for block in self.blocks:
+            x = block(x)
 
         x = self.final_norm(x)
 
