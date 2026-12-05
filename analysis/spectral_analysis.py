@@ -65,7 +65,7 @@ if __name__ == "__main__":
     output = Path(__file__).resolve().parents[1] / "results"
     output.mkdir(exist_ok=True)
 
-    csv_path = output / "initial_spectral_features.csv"
+    csv_path = output / "initial_spectral_features_two_blocks.csv"
 
     with open(csv_path, "w", newline="") as file:
         writer = csv.DictWriter(
