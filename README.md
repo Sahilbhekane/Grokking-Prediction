@@ -1,44 +1,46 @@
 # Predicting Grokking in Transformers Using Initialization-Time Spectral Features
 
-> **Research Status:** Experimental Framework Implemented · Preliminary Grokking Observed · Predictive Analysis in Progress
+> **Research Status:** Experimental — preliminary multi-seed results obtained; predictive validation is still in progress.
 
 ## 1. Overview
 
-Grokking is a phenomenon in neural networks where a model initially memorizes its training data but only begins to generalize to unseen examples after extended training.
+Grokking is a phenomenon in which a neural network first memorizes its training data and, after extended training, suddenly begins to generalize to previously unseen examples.
 
-This research investigates whether **initialization-time spectral features of Transformer weight matrices can help predict the emergence and timing of grokking**.
+This project investigates whether the spectral properties of a Transformer’s weight matrices at initialization contain information about its future learning behaviour.
 
 The central research question is:
 
-> Can the spectral properties of a Transformer at initialization predict whether, and potentially when, it will transition from memorization to generalization?
+**Can the spectral properties of a Transformer at initialization predict whether, and potentially when, it will transition from memorization to generalization?**
 
-The project uses modular addition modulo 97 as a controlled mathematical learning task and implements Transformer architectures using PyTorch.
+Rather than focusing only on the model's behaviour during training, this research examines mathematical properties of its initial weight matrices and compares them with the model's subsequent training outcomes.
 
-The experimental framework includes leakage-resistant dataset splitting, model initialization analysis, GPU-based training, and evaluation of training and testing accuracy.
+The experiments use modular addition as a controlled task and a small Transformer architecture to study the relationship between initialization-time spectral characteristics and grokking behaviour.
 
-**Research hypothesis:** Initialization-time spectral characteristics may contain information about a model's subsequent generalization behaviour. This hypothesis remains under investigation and has not yet been established.
+## 2. Research Motivation
 
----
+Grokking demonstrates that memorization and generalization can occur at substantially different stages of neural network training.
 
-## 2. Research Objectives
+A model may achieve nearly perfect training accuracy while performing poorly on unseen examples. After many additional optimization steps, its test accuracy may increase sharply.
 
-- Implement a reproducible Transformer training framework.
-- Investigate grokking using modular addition.
-- Prevent information leakage through orbit-based dataset splitting.
-- Extract spectral features from model weights before training.
-- Compare different Transformer architectures and training configurations.
-- Investigate relationships between initialization-time spectral features and subsequent generalization.
-- Evaluate predictive performance across multiple random seeds.
+This raises an interesting question:
 
----
+**Can we identify useful indicators of a model's future generalization behaviour before training begins?**
 
-## 3. Experimental Task
+The project explores this question through spectral analysis of Transformer weight matrices.
 
-We use modular addition:
+If meaningful relationships exist, initialization-time measurements could potentially help characterize differences in learning trajectories across independently initialized models.
+
+At this stage, this is a research hypothesis, not an established result.
+
+## 3. Experimental Task: Modular Addition
+
+The experiments use modular addition:
 
 \[
 (a+b)\bmod 97
 \]
+
+The model receives two integers and must predict their sum modulo 97.
 
 For example:
 
@@ -46,22 +48,24 @@ For example:
 (12+15)\bmod 97=27
 \]
 
-This task provides a controlled mathematical environment in which memorization and generalization can be measured separately.
+The modulus 97 is prime, providing a structured mathematical task for studying generalization.
 
-### Dataset Configuration
+### Dataset Details
 
 | Property | Value |
 |---|---:|
 | Modulus | 97 |
-| Total examples | 9,409 |
-| Total orbits | 4,753 |
+| Vocabulary size | 98 |
+| Total ordered examples | 9,409 |
+| Commutative orbits | 4,753 |
 | Training examples | 2,821 |
 | Testing examples | 6,588 |
-| Training split | ~30% |
-| Testing split | ~70% |
-| Leaked examples | 0 |
+| Training proportion | Approximately 30% |
+| Testing proportion | Approximately 70% |
+| Split seed | 10000 |
+| Data leakage | 0 examples |
 
-### Orbit-Based Splitting
+### Orbit-Based Data Splitting
 
 Modular addition is commutative:
 
@@ -69,49 +73,35 @@ Modular addition is commutative:
 (a+b)\bmod 97=(b+a)\bmod 97
 \]
 
-A conventional random split could place `(a,b)` in training and `(b,a)` in testing, creating information leakage.
+Therefore, the dataset is divided using commutative orbits.
 
-To prevent this, ordered pairs belonging to the same commutative orbit are grouped before splitting.
+An orbit groups the examples:
 
-The dataset is divided at the orbit level, ensuring that both `(a,b)` and `(b,a)` remain in the same partition.
+\[
+(a,b)\quad\text{and}\quad(b,a)
+\]
 
-**Validation result:** Zero leaked examples. Dataset validation passed.
+Both examples are assigned to the same split.
 
----
+This prevents reversed versions of a training example from appearing in the test set and reduces potential data leakage.
 
-## 4. Model Architecture
+## 4. Transformer Architecture
 
-Two Transformer configurations have been investigated.
+The current experiments use a two-block Transformer.
 
-### Architecture A: Single-Block Transformer
+### Architecture Configuration
 
-| Component | Configuration |
-|---|---|
-| Embedding dimension | 64 |
-| Attention heads | 4 |
-| Transformer blocks | 1 |
-| MLP dimension | 128 |
-| Activation | GELU |
-| Normalization | LayerNorm |
-| Parameters | 46,369 |
-| Input | `[a, b, equals]` |
-| Prediction | Modular addition result |
-
-### Architecture B: Two-Block Transformer
-
-| Component | Configuration |
-|---|---|
+| Parameter | Configuration |
+|---|---:|
 | Embedding dimension | 64 |
 | Attention heads | 4 |
 | Transformer blocks | 2 |
-| MLP dimension | 128 |
+| MLP hidden dimension | 128 |
 | Activation | GELU |
 | Normalization | LayerNorm |
-| Parameters | 79,841 |
-| Input | `[a, b, equals]` |
-| Prediction | Modular addition result |
+| Total parameters | 79,841 |
 
-The architecture is configurable through `config.py` using `NUM_BLOCKS`.
+The model processes the input sequence and predicts the modular addition result.
 
 ### Training Configuration
 
@@ -119,307 +109,325 @@ The architecture is configurable through `config.py` using `NUM_BLOCKS`.
 |---|---:|
 | Optimizer | AdamW |
 | Learning rate | 0.001 |
+| Weight decay | 1.0 |
 | Batch size | 512 |
-| Weight decay | 1.0 or 0.1 |
-| Extended training duration | 100,000 steps |
+| Total training steps | 100,000 |
 | Evaluation interval | 1,000 steps |
-| Progress logging interval | 1,000 steps |
-| Planned random seeds | 30 |
+| Training accuracy threshold | 0.95 |
+| Generalization test threshold | 0.80 |
+| Consecutive evaluations required | 5 |
 
-The experiments use different training durations and weight-decay settings to investigate their effects on memorization and generalization.
+The experiments use multiple random seeds to investigate how different initializations affect training outcomes.
 
----
+## 5. Initialization-Time Spectral Analysis
 
-## 5. Research Methodology
+The main idea is to measure the spectral characteristics of the model's weight matrices before training.
 
-The experimental pipeline consists of the following stages:
+For each two-dimensional parameter matrix, the singular values are calculated and used to derive five measurements.
 
-```text
-       Modular Addition Dataset
-                  |
-                  v
-       Orbit-Based Data Splitting
-                  |
-                  v
-        Transformer Initialization
-                  |
-          +-------+-------+
-          |               |
-          v               v
-   Spectral Feature    Model Training
-     Extraction            |
-          |                v
-          |         Train/Test Evaluation
-          |                |
-          +-------+--------+
-                  |
-                  v
-          Experimental Analysis
-                  |
-                  v
-       Generalization Prediction
-                  |
-                  v
-          Statistical Evaluation
-```
+### Extracted Spectral Features
 
-### Spectral Feature Extraction
+1. **Spectral Norm**  
+   The largest singular value of a matrix. It describes the maximum amplification associated with the matrix.
 
-The central research component is the extraction of spectral properties from Transformer weight matrices before training.
+2. **Stable Rank**  
+   A measure of effective dimensionality calculated using the Frobenius norm and spectral norm.
 
-The current implementation extracts:
+3. **Effective Rank**  
+   A measure of how the singular values are distributed across the matrix.
 
-1. Spectral norm: largest singular value.
-2. Stable rank: ratio of squared Frobenius norm to squared spectral norm.
-3. Effective rank: entropy-based measure of the singular value distribution.
-4. Mean singular value.
-5. Standard deviation of singular values.
+4. **Mean Singular Value**  
+   The average of the singular values.
 
-These features are extracted from two-dimensional model weight matrices at initialization.
+5. **Standard Deviation of Singular Values**  
+   Measures the spread of the singular values.
 
-### Current Spectral Dataset
+### Matrices Analyzed
+
+The current two-block architecture contains 11 two-dimensional parameter matrices:
+
+- Token embedding
+- Position embedding
+- Attention input projection — Block 0
+- Attention output projection — Block 0
+- MLP input projection — Block 0
+- MLP output projection — Block 0
+- Attention input projection — Block 1
+- Attention output projection — Block 1
+- MLP input projection — Block 1
+- MLP output projection — Block 1
+- Final output layer
+
+Therefore:
+
+\[
+11\text{ matrices}\times5\text{ measurements}=55\text{ features per seed}
+\]
+
+### Current Extraction Results
 
 | Property | Result |
 |---|---:|
-| Random seeds analysed | 30 |
-| Weight matrices per seed | 7 |
-| Total feature records | 210 |
-| Feature columns | 7 |
-| Spectral metrics | 5 |
+| Initialization seeds analyzed | 30 |
+| Matrices per seed | 11 |
+| Features per seed | 55 |
+| Total matrix records | 330 |
+| Total spectral measurements | 1,650 |
 
-Generated file:
+The extracted two-block spectral dataset is stored in:
 
-`initial_spectral_features.csv`
+`results/initial_spectral_features_two_blocks.csv`
 
-The resulting dataset contains initialization-time spectral measurements for subsequent experimental analysis.
+An earlier one-block dataset is preserved separately:
 
-The relationship between these measurements and actual grokking outcomes remains to be evaluated.
+`results/initial_spectral_features_one_block.csv`
 
----
+The one-block and two-block datasets are kept separate because their architectures contain different numbers of matrices and parameters.
 
-## 6. Experimental Results
+## 6. Training Experiments
 
-Several preliminary experiments have been conducted using random seed 0.
+The two-block Transformer has currently been trained using four random seeds: 0, 1, 2, and 3.
 
-### Experiment A: Single Block, Weight Decay 1.0
+All four completed runs demonstrated a transition from high training accuracy with poor test accuracy to high test accuracy.
 
-| Metric | Result |
+### Definitions of Memorization and Generalization
+
+To avoid treating a temporary accuracy increase as a genuine transition, consecutive evaluation requirements are used.
+
+**Memorization confirmation:**
+
+Training accuracy must remain at or above 95% for five consecutive evaluations.
+
+**Generalization confirmation:**
+
+Both training accuracy and test accuracy must remain at or above their respective thresholds:
+
+\[
+\text{Train Accuracy}\geq0.95
+\]
+
+\[
+\text{Test Accuracy}\geq0.80
+\]
+
+for five consecutive evaluations.
+
+The reported confirmation step is the fifth evaluation in the qualifying sequence.
+
+### Two-Block Training Results
+
+| Seed | Memorization Confirmation | Generalization Confirmation | Final Test Accuracy |
+|---|---:|---:|---:|
+| 0 | 5,000 | 36,000 | 100.00% |
+| 1 | 5,000 | 32,000 | 99.95% |
+| 2 | 6,000 | 20,000 | 100.00% |
+| 3 | 5,000 | 29,000 | 100.00% |
+
+### Preliminary Summary
+
+| Measurement | Result |
 |---|---:|
-| Transformer blocks | 1 |
-| Parameters | 46,369 |
-| Weight decay | 1.0 |
-| Training steps | 20,000 |
-| Final training accuracy | 100% |
-| Final test accuracy | ~0.243% |
-| Generalization | Not observed |
+| Completed training runs | 4 |
+| Runs reaching generalization threshold | 4 |
+| Mean generalization confirmation step | 29,250 |
+| Median generalization confirmation step | 30,500 |
 
-**Observation:** The model memorized the training examples but failed to generalize to unseen examples.
+These results show that grokking-like behaviour can be reproduced across the four tested initializations under the current experimental configuration.
 
-### Experiment B: Single Block, Weight Decay 0.1
+However, four runs are not sufficient to establish broad reproducibility or a reliable relationship between initialization features and generalization timing.
 
-| Metric | Result |
-|---|---:|
-| Transformer blocks | 1 |
-| Parameters | 46,369 |
-| Weight decay | 0.1 |
-| Training steps | 20,000 |
-| Mean training accuracy | ~97.83% |
-| Mean test accuracy | ~0.17% |
-| Maximum test accuracy | ~0.592% |
-| Generalization | Not observed |
+## 7. Post-Generalization Stability Analysis
 
-**Observation:** Changing weight decay alone did not produce successful generalization in this experiment.
+An important observation from the experiments is that reaching the generalization threshold does not necessarily mean the model maintains high test accuracy throughout the remainder of training.
 
-### Experiment C: Extended Training
+All four runs experienced at least one test-accuracy drop below the 80% threshold after their initial generalization onset.
 
-| Metric | Result |
-|---|---:|
-| Transformer blocks | 1 |
-| Parameters | 46,369 |
-| Weight decay | 1.0 |
-| Training steps | 100,000 |
-| Final training accuracy | 100% |
-| Final test accuracy | ~0.167% |
-| Memorization step | 5,000 |
-| Generalization | Not observed |
+The following table summarizes the post-onset behaviour.
 
-**Observation:** Extending training from 20,000 to 100,000 steps did not produce a grokking transition with the single-block architecture.
+| Seed | Stability Fraction | Evaluations Below Threshold | Minimum Post-Onset Test Accuracy | Stable to End |
+|---|---:|---:|---:|---|
+| 0 | 97.10% | 2 | 36.16% | No |
+| 1 | 91.78% | 6 | 13.89% | No |
+| 2 | 94.12% | 5 | 9.12% | No |
+| 3 | 94.74% | 4 | 13.10% | No |
 
-### Experiment D: Two-Block Transformer
+**Stability fraction** is the proportion of evaluations from the initial generalization onset through the final evaluation where test accuracy remains at or above 80%.
 
-| Metric | Result |
-|---|---:|
-| Transformer blocks | 2 |
-| Parameters | 79,841 |
-| Weight decay | 1.0 |
-| Training steps | 100,000 |
-| Memorization step | 5,000 |
-| Generalization threshold reached | 36,000 |
-| Final training accuracy | 100% |
-| Final test accuracy | 100% |
-| Correct test predictions | 6,588 / 6,588 |
+### Key Observation
 
-**Observation:** The two-block Transformer successfully generalized to all unseen test examples.
+The model can achieve nearly perfect test accuracy and subsequently experience substantial performance drops.
 
-The training progression showed an initial memorization phase followed by a substantial increase in testing accuracy:
+This suggests that the following should be treated as separate research outcomes:
 
-| Training Step | Training Accuracy | Testing Accuracy |
-|---:|---:|---:|
-| 5,000 | 96.3% | 0.5% |
-| 10,000 | 100% | 1.0% |
-| 15,000 | 80.2% | 1.0% |
-| 20,000 | 17.9% | 1.2% |
-| 25,000 | 100% | 3.0% |
-| 30,000 | 100% | 18.8% |
-| 35,000 | 100% | 100% |
-| 40,000 | 100% | 100% |
+- Whether a model reaches generalization.
+- When it first reaches generalization.
+- Whether it maintains generalization.
+- How stable its performance is after the transition.
 
-The training script reported the generalization threshold at step 36,000, based on its requirement for five consecutive successful evaluations.
+Consequently, the analysis does not rely exclusively on final test accuracy or the first successful threshold crossing.
 
-This behaviour is consistent with grokking: delayed generalization following an initial memorization phase.
+The trajectory plot is available at:
 
----
+`results/generalization_trajectories.png`
 
-## 7. Experimental Comparison
+## 8. Preliminary Spectral Correlation Analysis
 
-| Experiment | Blocks | Weight Decay | Steps | Final Test Accuracy | Generalization |
-|---|---:|---:|---:|---:|---|
-| A | 1 | 1.0 | 20,000 | 0.243% | No |
-| B | 1 | 0.1 | 20,000 | 0.167% | No |
-| C | 1 | 1.0 | 100,000 | 0.167% | No |
-| D | 2 | 1.0 | 100,000 | 100% | Yes |
+An initial correlation analysis was performed using the four completed training runs.
 
-### Preliminary Interpretation
+The analysis compared initialization-time spectral features with the generalization confirmation step.
 
-The experiments reveal an interesting difference between the two architectures.
+Some features showed strong apparent correlations in this small sample.
 
-- The single-block Transformer memorized the training examples but did not generalize, even after 100,000 training steps.
-- The two-block Transformer demonstrated delayed generalization and eventually achieved 100% test accuracy.
-- Changing the number of Transformer blocks coincided with a substantial change in observed learning behaviour.
+Examples include:
 
-These results motivate further investigation into architecture, initialization and grokking.
+| Spectral Feature | Matrix | Pearson Correlation |
+|---|---|---:|
+| Spectral norm | Block 0 MLP input projection | 0.935 |
+| Spectral norm | Position embedding | -0.893 |
+| Stable rank | Block 0 MLP input projection | -0.917 |
+| Effective rank | Block 0 MLP input projection | 0.982 |
+| Effective rank | Position embedding | 0.970 |
+| Mean singular value | Block 0 attention output projection | 0.940 |
+| Standard deviation | Block 0 MLP input projection | -0.946 |
 
-However, the experiments currently use one random seed per configuration. Additional repetitions are required before attributing the observed difference to architecture or drawing general conclusions.
+### Important Limitations
 
----
+These correlations are exploratory observations, not evidence of predictive performance.
 
-## 8. Current Project Progress
+There are several reasons:
+
+1. Only four completed training runs are included.
+2. Correlations calculated from four observations can change substantially when additional seeds are added.
+3. Fifty-five spectral features were examined, creating a multiple-comparisons problem.
+4. The same four runs were used to explore the relationships, so they cannot also serve as an independent held-out validation set.
+
+Therefore, no conclusion about reliable prediction can currently be drawn.
+
+A larger set of completed training experiments and a separate validation strategy are required.
+
+## 9. Current Research Progress
 
 | Component | Status |
 |---|---|
-| Research question and hypothesis | Completed |
-| Project structure | Completed |
-| Dataset generation | Completed |
-| Orbit-based splitting | Completed |
-| Data leakage validation | Passed |
-| Single-block Transformer | Completed |
-| Configurable multi-block Transformer | Completed |
-| Model execution tests | Passed |
-| GPU training pipeline | Completed |
-| Accuracy and loss tracking | Completed |
-| Initial training experiments | Completed |
-| Extended training experiment | Completed |
-| Successful preliminary grokking observation | Achieved |
-| Spectral feature extraction | Implemented |
-| Initial spectral feature dataset | Generated |
-| Multiple-seed grokking validation | In progress |
-| Spectral feature-outcome analysis | Pending |
-| Predictive model | Pending |
-| Statistical evaluation | Pending |
-| Final research conclusions | Pending |
+| Modular addition dataset | Completed |
+| Orbit-based train/test split | Completed |
+| Transformer implementation | Completed |
+| One-block baseline experiments | Completed |
+| Two-block architecture | Implemented |
+| Four two-block training runs | Completed |
+| Thirty-seed initialization spectral extraction | Completed |
+| Spectral feature dataset | Generated |
+| Training outcome extraction | Implemented |
+| Generalization stability analysis | Completed for four runs |
+| Generalization trajectory visualization | Generated |
+| Preliminary correlation analysis | Completed |
+| Remaining two-block training runs | Pending |
+| Larger-sample statistical analysis | Pending |
+| Independent predictive validation | Pending |
 
----
-
-## 9. Technology Stack
-
-- **Language:** Python 3.10
-- **Deep Learning:** PyTorch 2.5.1
-- **Numerical Computing:** NumPy
-- **Data Analysis:** Pandas
-- **Visualization:** Matplotlib
-- **Development Environment:** Visual Studio Code
-- **Hardware:** NVIDIA GeForce RTX 3050 Laptop GPU
-- **Compute:** CUDA
-
----
+The current stage is an initial multi-seed investigation. The next major objective is to complete more training runs and evaluate whether the observed relationships remain meaningful with a larger sample.
 
 ## 10. Project Structure
+
+The repository is organized into the following main components:
 
 ```text
 Grokking-Prediction/
 │
 ├── analysis/
-│   ├── evaluate.py
-│   └── spectral_analysis.py
-│
-├── data/
+│   ├── spectral_analysis.py
+│   ├── build_analysis_dataset.py
+│   └── plot_generalization_trajectories.py
 │
 ├── experiments/
 │   └── train.py
 │
-├── models/
-│   └── transformer.py
-│
 ├── results/
-│   ├── seed_0_baseline_A.csv
-│   ├── seed_0_baseline_B.csv
-│   ├── seed_0_extended_100k.csv
+│   ├── initial_spectral_features_one_block.csv
+│   ├── initial_spectral_features_two_blocks.csv
+│   ├── initialization_generalization_analysis.csv
 │   ├── seed_0_two_blocks_100k.csv
-│   ├── model_seed_0_extended_100k.pt
-│   ├── model_seed_0_two_blocks_100k.pt
-│   └── initial_spectral_features.csv
+│   ├── seed_1.csv
+│   ├── seed_2.csv
+│   ├── seed_3.csv
+│   └── generalization_trajectories.png
 │
 ├── config.py
 ├── dataset.py
-├── main.py
-├── test_model.py
-├── requirements.txt
-├── README.md
-└── .gitignore
+├── model.py
+└── README.md
 ```
 
-*Note: The results directory may contain additional plots, checkpoints and experiment files.*
+Additional training checkpoints are generated and stored as model files.
 
----
+The exact set of files may evolve as further experiments and analyses are added.
 
-## 11. Next Steps
+## 11. Technologies and Tools
 
-The next phase focuses on validating and analysing the observed grokking behaviour.
+- **Python** — Experimental implementation and analysis.
+- **PyTorch** — Transformer implementation and model training.
+- **NumPy** — Dataset preparation and numerical operations.
+- **Pandas** — Experimental results and CSV analysis.
+- **Matplotlib** — Training trajectory visualization.
+- **CUDA** — GPU-accelerated model training.
+- **Git and GitHub** — Version control and research tracking.
 
-1. Repeat the successful two-block experiment across additional random seeds.
-2. Record memorization steps, generalization steps and final accuracies.
-3. Extract corresponding initialization-time spectral features for each seed.
-4. Compare spectral measurements between models that generalize and models that do not.
-5. Investigate whether spectral features contain useful predictive information.
-6. Develop and evaluate a suitable prediction method.
-7. Perform statistical analysis and document limitations.
+### Experimental Environment
 
-The immediate priority is reproducibility across multiple seeds, followed by connecting initialization-time measurements with actual training outcomes.
+| Component | Configuration |
+|---|---|
+| Operating System | Windows |
+| Python | 3.10.5 |
+| PyTorch | 2.5.1+cu121 |
+| GPU | NVIDIA GeForce RTX 3050 Laptop GPU |
+| CUDA availability | Enabled |
 
----
+## 12. Limitations and Future Work
 
-## 12. Research Scope and Limitations
+### Current Limitations
 
-- Current experimental results are preliminary and based on individual random seeds.
-- The successful grokking observation has been demonstrated with the two-block Transformer for seed 0.
-- The single-block and two-block configurations differ in model capacity.
-- The current orbit-based split is a deliberate leakage-resistant experimental design, not an exact reproduction of the original modular-addition split.
-- Spectral features have been extracted, but their predictive relationship with grokking has not been established.
-- Further experiments are required to assess reproducibility and statistical significance.
-- A predictive model has not yet been validated.
+1. **Small training sample:** Only four two-block training runs have been completed.
+2. **Limited statistical reliability:** Preliminary correlations are based on four observations.
+3. **Multiple comparisons:** Examining 55 features increases the possibility of finding apparently strong correlations by chance.
+4. **Training instability:** All four models experienced post-generalization accuracy drops.
+5. **Predictive validity:** No independent validation has yet established that initialization-time spectral features predict future generalization.
 
-The research will distinguish between observed experimental results and hypotheses that remain to be tested.
+### Planned Work
 
----
+1. Complete additional two-block training runs across the remaining planned seeds.
+2. Expand the initialization-to-outcome analysis dataset.
+3. Re-examine spectral correlations using the larger sample.
+4. Account for multiple comparisons and statistical uncertainty.
+5. Separate exploratory analysis from independent validation.
+6. Investigate whether spectral features relate to:
+   - Memorization timing.
+   - Generalization timing.
+   - Generalization stability.
+   - Final test accuracy.
+7. Compare the usefulness of individual spectral measurements and combinations of features.
+
+The objective is to determine whether initialization-time spectral measurements provide statistically meaningful information about subsequent learning behaviour.
 
 ## 13. Research Summary
 
-This project investigates whether initialization-time spectral properties of Transformer weight matrices can provide useful information about future grokking behaviour.
+This project investigates the relationship between the initialization-time spectral properties of Transformer weight matrices and grokking behaviour on modular addition.
 
-The experimental framework includes modular addition dataset generation, orbit-based leakage-resistant splitting, configurable Transformer architectures, GPU-based training, accuracy tracking and spectral feature extraction.
+The current experimental pipeline includes:
 
-Initial experiments demonstrated memorization without generalization in a single-block Transformer. A subsequent two-block experiment successfully demonstrated delayed generalization, achieving 100% test accuracy on 6,588 unseen examples.
+- A controlled modular addition task modulo 97.
+- An orbit-based train/test split to prevent reversed-pair leakage.
+- A two-block Transformer with 79,841 parameters.
+- Initialization-time spectral extraction from 11 weight matrices.
+- Five spectral measurements per matrix.
+- Thirty initialization profiles, producing 330 matrix records and 55 features per seed.
+- Four completed two-block training runs.
+- Training outcome extraction and post-generalization stability analysis.
+- Preliminary correlation analysis.
 
-This provides a useful experimental foundation for investigating the relationship between model initialization and subsequent generalization behaviour.
+All four completed training runs reached the generalization threshold. However, substantial post-generalization instability was also observed.
 
-**Research Status: Experimental framework implemented, preliminary grokking observed, and initialization-time spectral analysis underway.**
+The initial correlation analysis identified potentially interesting relationships between certain spectral measurements and generalization timing. These observations remain preliminary because the analysis currently includes only four completed training runs.
+
+**The central research question remains open: whether initialization-time spectral features can reliably predict the future generalization behaviour of a Transformer.**
+
+The next stage is to expand the training sample and conduct more rigorous statistical and predictive validation.
